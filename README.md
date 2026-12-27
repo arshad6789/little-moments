@@ -72,7 +72,7 @@ git push -u origin main
 
 ## Sharing a flip book
 
-The HTML download is one self-contained file. To send it as a link, put it in this project's `public/` folder, for example `public/books/priya.html`, and push. It opens at `https://your-site.vercel.app/books/priya.html`. Anyone with the link can see it, so choose a name that is hard to guess.
+The HTML download is one self-contained file. In a browser its pages follow the finger or mouse. Where scripts are blocked, such as the iPhone file preview, a sideways swipe turns them instead. Anyone can also open the file at `/read` on the site, which works on every phone. To send it as a link, put it in this project's `public/` folder, for example `public/books/priya.html`, and push. It opens at `https://your-site.vercel.app/books/priya.html`. Anyone with the link can see it, so choose a name that is hard to guess.
 
 ## Where work is saved
 

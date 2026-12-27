@@ -17,10 +17,10 @@ export function Feedback() {
     <>
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-3 top-16 z-[60] flex flex-col items-center gap-2">
         {toasts.map((t) => (
-          <div key={t.id} className="toast pointer-events-auto flex max-w-md items-start gap-2.5 rounded-lg border border-kraft/60 bg-leaf py-2.5 pl-3.5 pr-1.5 shadow-card">
+          <div key={t.id} className="toast flex max-w-md items-start gap-2.5 rounded-lg border border-kraft/60 bg-leaf py-2.5 pl-3.5 pr-1.5 shadow-card">
             {t.tone === "ok" ? <Check size={18} className="mt-0.5 shrink-0 text-[#5f7048]" aria-hidden /> : <TriangleAlert size={18} className="mt-0.5 shrink-0 text-brick" aria-hidden />}
             <span className="leading-snug">{t.text}</span>
-            <button type="button" onClick={() => dismissToast(t.id)} aria-label="Dismiss" className="-my-1.5 grid size-9 shrink-0 place-items-center rounded-md hover:bg-sand/60"><X size={16} aria-hidden /></button>
+            <button type="button" onClick={() => dismissToast(t.id)} aria-label="Dismiss" className="pointer-events-auto -my-1.5 grid size-9 shrink-0 place-items-center rounded-md hover:bg-sand/60"><X size={16} aria-hidden /></button>
           </div>
         ))}
       </div>

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Undo2 } from "lucide-react";
 import { albumFromStarter, STARTERS, starterPhotos } from "@/lib/book/starters";
 import { PAGE_STYLES, styleById } from "@/lib/book/styles";
@@ -15,6 +16,7 @@ export function BookStart() {
       <div className="mx-auto max-w-[76rem]">
         <h1 className="font-display text-5xl leading-none sm:text-6xl">Make a book</h1>
         <p className="mt-4 max-w-xl text-bark">Pick one to start. Every page can be changed, moved or swapped for any of the {PAGE_STYLES.length} page styles, then printed like a magazine or sent as a flip book.</p>
+        <p className="mt-2 text-bark">Been sent one? <Link href="/read" className="text-ink underline underline-offset-4">Open a flip book</Link></p>
         {canUndo && <Button variant="outline" icon={Undo2} className="mt-5" onClick={undo}>Bring back the last book</Button>}
         <ul className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-10">
           {STARTERS.map((s) => {

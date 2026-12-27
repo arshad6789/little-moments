@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RotateCw, Scaling } from "lucide-react";
+import { ImagePlus, RotateCw, Scaling } from "lucide-react";
 import type { Crop } from "@/lib/types";
-import type { Doc } from "@/lib/scrapbook/types";
-import { PAGE_SIZES } from "@/lib/scrapbook/types";
+import { isSlot, PAGE_SIZES, type Doc, type El } from "@/lib/scrapbook/types";
+import { ACCEPT, addFiles, usePhotos } from "@/lib/store/photos";
 import { drawBackground } from "@/lib/scrapbook/backgrounds";
 import { elementHeight } from "@/lib/scrapbook/render";
 import { pictureRect } from "@/lib/scrapbook/picture";
@@ -11,8 +11,8 @@ import { cropGeometry } from "@/lib/print/crop";
 import { patchEl, select, setCropping, useBook } from "@/lib/store/scrapbook";
 import { clamp, ctx2d, makeCanvas, uid } from "@/lib/utils";
 import { CanvasView } from "@/components/ui/CanvasView";
-import { scaleEl } from "./actions";
-import { ElementView } from "./ElementView";
+import { isShading, putPhoto, scaleEl } from "./actions";
+import { ElementView, padFor } from "./ElementView";
 import { usePhotoFinder } from "./usePhotoFinder";
 
 type Pt = { x: number; y: number };
@@ -33,6 +33,20 @@ const settle = (deg: number) => {
   for (const s of [-180, -90, 0, 90, 180]) if (Math.abs(d - s) < 2.5) d = s;
   return Math.round(d * 10) / 10;
 };
+
+let probe: CanvasRenderingContext2D | null = null;
+/** True when an element has something visible within a fingertip of the point (element space, page units). */
+function isInked(canvas: HTMLCanvasElement | null | undefined, el: El, h: number, x: number, y: number, reach: number) {
+  if (!canvas?.width) return true;
+  const pad = padFor(el), k = canvas.width / (el.w + pad * 2), n = 12;
+  probe ??= ctx2d(makeCanvas(n, n), true);
+  probe.clearRect(0, 0, n, n);
+  probe.drawImage(canvas, (x + el.w / 2 + pad - reach) * k, (y + h / 2 + pad - reach) * k, reach * 2 * k, reach * 2 * k, 0, 0, n, n);
+  const { data } = probe.getImageData(0, 0, n, n);
+  // Shadows are faint; anything drawn is well above this.
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 110) return true;
+  return false;
+}
 
 export function PageStage({ doc }: { doc: Doc }) {
   const selected = useBook((s) => s.selected);
@@ -97,6 +111,23 @@ export function PageStage({ doc }: { doc: Doc }) {
     patchEl(g.id, { crop: { ...crop, x: slide(crop.x, ux, r.w - c.dw), y: slide(crop.y, uy, r.h - c.dh) } }, g.key);
   };
 
+  /**
+   * The topmost thing actually visible under the finger. Boxes are ignored where they
+   * are empty, and shading never blocks the photo it lies on.
+   */
+  const hit = (p: Pt): string | null => {
+    let shading: string | null = null;
+    for (const el of [...(useBook.getState().doc?.els ?? [])].reverse()) {
+      const h = elementHeight(el, find), a = (-el.rot * Math.PI) / 180, reach = (isSlot(el) ? 3 : 10) / scale;
+      const dx = p.x - el.x, dy = p.y - el.y, x = dx * Math.cos(a) - dy * Math.sin(a), y = dx * Math.sin(a) + dy * Math.cos(a);
+      if (Math.abs(x) > el.w / 2 + reach || Math.abs(y) > h / 2 + reach) continue;
+      if (isShading(el)) { shading ??= el.id; continue; }
+      if (isInked(pageRef.current?.querySelector<HTMLCanvasElement>(`[data-el="${el.id}"] canvas`), el, h, x, y, reach)) return el.id;
+    }
+    return shading;
+  };
+  const tapped = useRef<{ id: string | null; x: number; y: number }>({ id: null, x: 0, y: 0 });
+
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button > 0) return;
     const p = at(e);
@@ -113,7 +144,8 @@ export function PageStage({ doc }: { doc: Doc }) {
     const t = e.target as HTMLElement;
     const handle = t.closest<HTMLElement>("[data-handle]")?.dataset.handle as "resize" | "rotate" | undefined;
     if (handle && now) return begin(now, handle, p);
-    const id = t.closest<HTMLElement>("[data-el]")?.dataset.el ?? null;
+    const id = hit(p);
+    tapped.current = { id, x: e.clientX, y: e.clientY };
     select(id);
     if (id) begin(id, pans(id) ? "pan" : "move", p);
   };
@@ -149,11 +181,24 @@ export function PageStage({ doc }: { doc: Doc }) {
     gesture.current = null;
   };
 
+  // ---- adding or replacing the photo in a frame, right on the page ----
+  const input = useRef<HTMLInputElement>(null);
+  const loading = usePhotos((s) => !!s.loading);
+  const target = useRef<string | null>(null);
+  const choose = (id: string) => { target.current = id; input.current?.click(); };
+  /** With no photos in the app yet, tapping an empty frame goes straight to the photo library. */
+  const onTap = (e: React.MouseEvent) => {
+    const { id, x, y } = tapped.current;
+    tapped.current = { id: null, x: 0, y: 0 };
+    const el = doc.els.find((x) => x.id === id);
+    if (el && isSlot(el) && !find(el.photoId) && !usePhotos.getState().photos.length && Math.hypot(e.clientX - x, e.clientY - y) < 6) choose(el.id);
+  };
+
   const sel = doc.els.find((e) => e.id === selected);
   const sh = sel ? elementHeight(sel, find) : 0;
   const pinned = sel?.type === "picture" && (sel.lock || cropping === sel.id);
   return (
-    <div ref={box} className="relative min-h-0 min-w-0 grow touch-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} data-testid="page-stage"
+    <div ref={box} className="relative min-h-0 min-w-0 grow touch-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} data-testid="page-stage" onClick={onTap}
       onDoubleClick={() => {
         if (sel?.type === "text") document.getElementById("text-content")?.focus();
         if (sel?.type === "picture" && !sel.lock && find(sel.photoId)) setCropping(cropping === sel.id ? null : sel.id);
@@ -174,7 +219,26 @@ export function PageStage({ doc }: { doc: Doc }) {
             ))}
           </div>
         )}
+        {sel && isSlot(sel) && (() => {
+          // On the lower edge of a large frame, or just outside a small one, clear of its handles.
+          const a = (sel.rot * Math.PI) / 180, half = ((Math.abs(Math.sin(a)) * sel.w + Math.abs(Math.cos(a)) * sh) / 2) * scale;
+          const small = !pinned && sel.w * scale < 190, foot = sel.y * scale + half, tall = page.h * scale;
+          const top = !small ? foot - 8 : foot + 40 < tall ? foot + 36 : sel.y * scale - half - 36;
+          return (
+            <button type="button" disabled={loading} aria-label={find(sel.photoId) ? "Replace photo" : "Add photo"} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); choose(sel.id); }} onDoubleClick={(e) => e.stopPropagation()}
+              className="absolute z-10 flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-leaf/60 bg-ink px-3.5 font-semibold text-leaf shadow-lg active:translate-y-[calc(-50%+1px)]"
+              style={{ left: clamp(sel.x * scale, 62, Math.max(62, page.w * scale - 62)), top: clamp(top, 28, tall - 28) }}>
+              <ImagePlus size={18} aria-hidden />{loading ? "Loading" : find(sel.photoId) ? "Replace" : "Add photo"}
+            </button>
+          );
+        })()}
       </div>
+      <input ref={input} type="file" accept={ACCEPT} hidden data-testid="frame-upload" onClick={(e) => e.stopPropagation()} onChange={async (e) => {
+        const files = [...(e.target.files ?? [])], id = target.current;
+        e.target.value = "";
+        const [photo] = await addFiles(files);
+        if (photo && id) putPhoto(id, photo);
+      }} />
     </div>
   );
 }

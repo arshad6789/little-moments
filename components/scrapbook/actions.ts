@@ -24,6 +24,9 @@ const tilt = () => Math.round((Math.random() * 10 - 5) * 10) / 10;
 export const emptyIn = (doc: Doc | null) => (doc?.els ?? []).filter((e): e is SlotEl => isSlot(e) && !findPhoto(e.photoId));
 export const emptySlots = () => emptyIn(useBook.getState().doc);
 
+/** Soft shading and colour washes laid over a photo to keep lettering readable. */
+export const isShading = (e: Doc["els"][number]) => e.type === "sticker" && /^(veil|wash)/.test(e.kind);
+
 export type AddAs = "print" | "picture";
 
 /** Puts a photo in the chosen frame, else the next empty frame, else adds a new one. */

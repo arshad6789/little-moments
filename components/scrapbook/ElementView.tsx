@@ -13,7 +13,7 @@ import { usePhotoFinder } from "./usePhotoFinder";
 
 /** Page units around an element, so its shadow isn't cut off. */
 const PAD = 44;
-const padFor = (el: El) => (el.type === "text" ? Math.max(PAD, el.size * 0.95) : el.type === "picture" ? Math.max(PAD, Math.min(el.w, el.h) * 0.08) : PAD);
+export const padFor = (el: El) => (el.type === "text" ? Math.max(PAD, el.size * 0.95) : el.type === "picture" ? Math.max(PAD, Math.min(el.w, el.h) * 0.08) : PAD);
 
 /** One item on the page. Moving and rotating only touch CSS; the canvas redraws when its look changes. */
 export const ElementView = memo(function ElementView({ el, scale }: { el: El; scale: number }) {

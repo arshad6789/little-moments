@@ -14,7 +14,7 @@ import { Button, buttonClass, IconButton } from "@/components/ui/Button";
 import { Group, Segmented, Slider, Swatches, Toggle } from "@/components/ui/Controls";
 import { cx } from "@/lib/utils";
 import { PhotoPicker } from "./PhotoPicker";
-import { lookEverywhere, placePhoto, putPhoto, scaleEl } from "./actions";
+import { isShading, lookEverywhere, placePhoto, putPhoto, scaleEl } from "./actions";
 import { findPhoto, usePhotoFinder } from "./usePhotoFinder";
 
 function PhotoFields({ el }: { el: PhotoEl }) {
@@ -29,15 +29,14 @@ function PhotoFields({ el }: { el: PhotoEl }) {
           <Link href={`/studio?photo=${photo.id}`} className={cx(buttonClass("outline"), "mt-3 w-full")}><PencilLine size={18} aria-hidden />Edit film, crop and caption</Link>
         </Group>
       )}
-      <Swap el={el} filled={!!photo} />
     </>
   );
 }
 
 function Swap({ el, filled }: { el: PhotoEl | PictureEl; filled: boolean }) {
   return (
-    <Group title={filled ? "Swap photo" : "Choose a photo for this frame"}>
-      <PhotoPicker onPick={(p) => (findPhoto(el.photoId) ? putPhoto(el.id, p) : placePhoto(p, el.id))} />
+    <Group title={filled ? "Replace photo" : "Choose a photo for this frame"}>
+      {filled ? <PhotoPicker current={el.photoId} label="Choose a new photo" onPick={(p) => putPhoto(el.id, p)} /> : <PhotoPicker onPick={(p) => placePhoto(p, el.id)} />}
     </Group>
   );
 }
@@ -56,6 +55,7 @@ function PictureFields({ el }: { el: PictureEl }) {
   const find = usePhotoFinder();
   const cropping = useBook((s) => s.cropping === el.id);
   const book = useBook((s) => s.workspace === "book");
+  const shading = useBook((s) => { const els = s.doc?.els ?? []; return els.slice(els.findIndex((e) => e.id === el.id) + 1).find(isShading)?.id; });
   const photo = find(el.photoId);
   const r = pictureRect(el.frame, el.w, el.h);
   const min = photo ? cropGeometry(photo.width, photo.height, el.crop, r.w, r.h).minZoom : 1;
@@ -72,6 +72,7 @@ function PictureFields({ el }: { el: PictureEl }) {
           <div className="mt-2 flex flex-wrap gap-1">
             <Button variant="quiet" small onClick={() => setCrop({ rotate: (el.crop.rotate + 1) % 4 })}>Turn photo</Button>
             <Button variant="quiet" small onClick={() => lookEverywhere(el.look)}>{book ? "Use this colour in the whole book" : "Use this colour on the page"}</Button>
+            {shading && <Button variant="quiet" small onClick={() => select(shading)}>Change the shading on top</Button>}
           </div>
           {el.look === "film" && <Link href={`/studio?photo=${photo.id}`} className={cx(buttonClass("outline"), "mt-2 w-full")}><PencilLine size={18} aria-hidden />Choose its film in the studio</Link>}
         </Group>
@@ -105,7 +106,7 @@ export function Inspector({ el, index, count }: { el: El; index: number; count: 
         <IconButton label="Delete" icon={Trash2} tipSide="right" onClick={() => removeEl(el.id)} />
       </div>
 
-      {isSlot(el) && empty && <Swap el={el} filled={false} />}
+      {isSlot(el) && <Swap el={el} filled={!empty} />}
       {el.type === "picture" && <PictureFields el={el} />}
 
       {el.type === "text" && (
@@ -148,7 +149,6 @@ export function Inspector({ el, index, count }: { el: El; index: number; count: 
       </Group>
 
       {el.type === "photo" && !empty && <PhotoFields el={el} />}
-      {el.type === "picture" && !empty && <Swap el={el} filled />}
       <Button variant="outline" className="mb-4 mt-2 w-full" onClick={() => select(null)}>Done</Button>
     </>
   );

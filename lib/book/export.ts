@@ -4,6 +4,7 @@ import { cropGeometry } from "@/lib/print/crop";
 import { pictureRect } from "@/lib/scrapbook/picture";
 import { freeCanvas } from "@/lib/utils";
 import { buildPdf, mm, type PageImage, type PdfPage } from "./pdf";
+import { flipbookHtml } from "./flipbook-html";
 import { blankPage } from "./styles";
 
 const PAGE = PAGE_SIZES.book;
@@ -69,7 +70,6 @@ export async function exportPdf(album: Album, find: FindPhoto, kind: PdfKind, pr
   return buildPdf(album.title, sheets);
 }
 
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const dataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
   const r = new FileReader();
   r.onload = () => resolve(r.result as string);
@@ -81,45 +81,11 @@ const dataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
 export async function exportFlipbook(album: Album, find: FindPhoto, progress: Progress): Promise<Blob> {
   const res = await fetch("/flipbook.js");
   if (!res.ok) throw new Error("The flip book couldn't be put together. Check your connection and try again.");
-  const script = (await res.text()).replace(/<\/script/gi, "<\\/script");
+  const script = await res.text();
   const images = await renderPages(album.pages, find, { scale: 1.1, jpeg: 0.84, quality: "full", ...progress });
-  const title = escape(album.title || "Little Moments book");
-  const parts: BlobPart[] = [`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${title}</title>
-<style>
-html, body { margin: 0; height: 100%; background: #dccdb3; color: #35261c; font-family: Georgia, "Times New Roman", serif; }
-body { background-image: radial-gradient(120% 90% at 30% 15%, rgba(255,250,238,.55), transparent 60%); background-attachment: fixed; }
-/* Shown as a plain scroll of pages wherever scripts can't run. */
-.pages { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
-.pages img { display: block; width: 100%; height: auto; margin: 0 0 20px; box-shadow: 0 6px 22px rgba(62,42,24,.3); }
-.live .pages { display: none; }
-.live, .live body { overflow: hidden; }
-#book { position: fixed; inset: 0; display: none; }
-.live #book { display: block; }
-</style>
-</head>
-<body>
-<div id="book"></div>
-<main class="pages" aria-label="${title}">
-`];
-  for (const [i, img] of images.entries()) parts.push(`<img alt="Page ${i + 1}" width="${img.width}" height="${img.height}" src="${await dataUrl(img.blob)}">\n`);
-  parts.push(`</main>
-<script>${script}</script>
-<script>
-document.documentElement.className = "live";
-LittleFlipbook.mount(document.getElementById("book"), {
-  title: document.title,
-  pages: Array.prototype.map.call(document.querySelectorAll(".pages img"), function (i) { return i.src; })
-});
-</script>
-</body>
-</html>
-`);
-  return new Blob(parts, { type: "text/html" });
+  const pages = [];
+  for (const img of images) pages.push({ src: await dataUrl(img.blob), width: img.width, height: img.height });
+  return new Blob(flipbookHtml(album.title, pages, script, `${location.origin}/read`), { type: "text/html" });
 }
 
 /** Pages holding a photo that would print below about 130 dpi at this paper size. */

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { BookOpen, Download, FileText, Share } from "lucide-react";
@@ -105,7 +106,7 @@ export function BookDownload({ album, onPreview }: { album: Album; onPreview: ()
         <Button icon={Download} className="w-full" disabled={!!busy} onClick={() => make("html")}>{label("html", "Download flip book")}</Button>
         {busy?.what === "html" && cancel}
         {file(results.html)}
-        <p className="mt-3 text-[0.95rem] text-bark">Open it in a browser such as Chrome. An iPhone’s file preview may show the pages as a plain scroll; from a web link they turn as normal.</p>
+        <p className="mt-3 text-[0.95rem] text-bark">On a computer or Android, open it in the browser. On an iPhone, swipe sideways in the file preview, or <Link href="/read" className="underline underline-offset-4">open the file here</Link> to turn pages with your finger.</p>
       </Group>
     </>
   );

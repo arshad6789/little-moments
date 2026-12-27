@@ -6,9 +6,10 @@ export interface Confirm { title: string; body: string; action: string; danger?:
 export const useFeedback = create<{ toasts: Toast[]; confirm: Confirm | null }>(() => ({ toasts: [], confirm: null }));
 
 let n = 0;
+/** Problems stay until read; a new success message replaces the last one. */
 export function toast(text: string, tone: Toast["tone"] = "ok") {
   const id = ++n;
-  useFeedback.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, tone }] }));
+  useFeedback.setState((s) => ({ toasts: [...s.toasts.filter((t) => t.tone === "error").slice(-2), { id, text, tone }] }));
   setTimeout(() => dismissToast(id), tone === "error" ? 8000 : 3600);
 }
 export const dismissToast = (id: number) => useFeedback.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
