@@ -52,7 +52,7 @@ git push -u origin main
 | `lib/film/` | Film presets, processing engine, Web Worker |
 | `lib/print/` | Film formats, frame renderer, captions, cropping |
 | `lib/scrapbook/` | Papers, decorations, templates, page renderer |
-| `lib/book/` | Page styles, ready-made books, PDF writer, flip book export |
+| `lib/book/` | Page styles, ready-made books, PDF writer, flip book export and reader |
 | `public/flipbook.js` | The page-turning viewer, also copied into every HTML download |
 | `lib/store/` | App state and browser-only autosave |
 | `lib/export.ts` | PNG, zip and share |
@@ -72,7 +72,7 @@ git push -u origin main
 
 ## Sharing a flip book
 
-The HTML download is one self-contained file. In a browser its pages follow the finger or mouse. Where scripts are blocked, such as the iPhone file preview, a sideways swipe turns them instead. Anyone can also open the file at `/read` on the site, which works on every phone. To send it as a link, put it in this project's `public/` folder, for example `public/books/priya.html`, and push. It opens at `https://your-site.vercel.app/books/priya.html`. Anyone with the link can see it, so choose a name that is hard to guess.
+The HTML download is one self-contained file: a hardcover book in CSS 3D whose pages bend as they turn. The turn follows a sideways scroll, so it also works where scripts are blocked, such as the iPhone file preview (iOS 26 or later; older versions show the pages side by side). On WhatsApp, send the file as a document. Anyone can also open the file at `/read` on the site, which works on every phone. To send it as a link, put it in this project's `public/` folder, for example `public/books/priya.html`, and push. It opens at `https://your-site.vercel.app/books/priya.html`. Anyone with the link can see it, so choose a name that is hard to guess.
 
 ## Where work is saved
 

@@ -4,7 +4,7 @@ import { cropGeometry } from "@/lib/print/crop";
 import { pictureRect } from "@/lib/scrapbook/picture";
 import { freeCanvas } from "@/lib/utils";
 import { buildPdf, mm, type PageImage, type PdfPage } from "./pdf";
-import { flipbookHtml } from "./flipbook-html";
+import { loadViewer } from "./viewer";
 import { blankPage } from "./styles";
 
 const PAGE = PAGE_SIZES.book;
@@ -79,13 +79,15 @@ const dataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
 
 /** One self-contained file: every page, plus the same page-turning code the preview uses. */
 export async function exportFlipbook(album: Album, find: FindPhoto, progress: Progress): Promise<Blob> {
+  const viewer = await loadViewer();
   const res = await fetch("/flipbook.js");
   if (!res.ok) throw new Error("The flip book couldn't be put together. Check your connection and try again.");
   const script = await res.text();
   const images = await renderPages(album.pages, find, { scale: 1.1, jpeg: 0.84, quality: "full", ...progress });
-  const pages = [];
-  for (const img of images) pages.push({ src: await dataUrl(img.blob), width: img.width, height: img.height });
-  return new Blob(flipbookHtml(album.title, pages, script, `${location.origin}/read`), { type: "text/html" });
+  const pages: { src: string }[] = [];
+  for (const img of images) pages.push({ src: await dataUrl(img.blob) });
+  const board = await viewer.boardFrom(pages[0].src);
+  return new Blob(viewer.document({ title: album.title, pages, board, script, readUrl: `${location.origin}/read` }), { type: "text/html" });
 }
 
 /** Pages holding a photo that would print below about 130 dpi at this paper size. */

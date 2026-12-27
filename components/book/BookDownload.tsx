@@ -101,12 +101,12 @@ export function BookDownload({ album, onPreview }: { album: Album; onPreview: ()
         {file(results.pdf)}
       </Group>
       <Group title="Flip book you can send">
-        <p className="-mt-2 mb-3 text-[0.95rem] text-bark">One HTML file with every page inside. Pages turn under your finger or mouse, and it works offline.</p>
+        <p className="-mt-2 mb-3 text-[0.95rem] text-bark">A hardcover book in one HTML file. The cover opens, the pages bend as you turn them, and it works offline.</p>
         <Button variant="outline" icon={BookOpen} className="mb-2 w-full" onClick={onPreview} disabled={!!busy}>Try it here first</Button>
         <Button icon={Download} className="w-full" disabled={!!busy} onClick={() => make("html")}>{label("html", "Download flip book")}</Button>
         {busy?.what === "html" && cancel}
         {file(results.html)}
-        <p className="mt-3 text-[0.95rem] text-bark">On a computer or Android, open it in the browser. On an iPhone, swipe sideways in the file preview, or <Link href="/read" className="underline underline-offset-4">open the file here</Link> to turn pages with your finger.</p>
+        <p className="mt-3 text-[0.95rem] text-bark">On WhatsApp, send it as a document, not a photo. On Android, open it with Chrome. On an iPhone, tap it and swipe. If the pages only slide past, <Link href="/read" className="underline underline-offset-4">open the file here</Link>.</p>
       </Group>
     </>
   );
