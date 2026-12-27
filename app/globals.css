@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4ecdc;
+  --color-leaf: #fdfaf3;
+  --color-sand: #e5d6bd;
+  --color-kraft: #c5a982;
+  --color-bark: #6d5545;
+  --color-ink: #35261c;
+  --color-blush: #e7c4bc;
+  --color-sage: #b9c4a7;
+  --color-sky: #b8ccd3;
+  --color-butter: #ebd9a0;
+  --color-brick: #96493f;
+  --font-display: "Libre Caslon Display", "Libre Caslon Text", Georgia, serif;
+  --font-text: "Libre Caslon Text", Georgia, serif;
+  --font-sans: "Karla", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", "Segoe Print", cursive;
+  --shadow-card: 0 1px 1px rgb(62 42 24 / 0.12), 0 6px 18px -6px rgb(62 42 24 / 0.22);
+}
+
+:root {
+  color-scheme: light;
+  /* Paper fibre, rasterised once by the browser. */
+  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .4' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .25 0 0 0 0 .14 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='280' height='280' filter='url(%23f)' opacity='.34'/%3E%3C/svg%3E");
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    background-image: var(--fibre);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, [role="button"], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; border-radius: 4px; }
+  ::selection { background: var(--color-butter); }
+  /* 16px stops iOS zooming into fields. */
+  input, textarea, select { font-size: 16px; }
+}
+
+@layer components {
+  .fibre { background-image: var(--fibre); }
+  .field { @apply w-full rounded-md border border-kraft/70 bg-leaf px-3 py-2.5 text-ink placeholder:text-bark/70; }
+  .thin-scroll { scrollbar-width: thin; scrollbar-color: var(--color-kraft) transparent; }
+  .no-scroll { scrollbar-width: none; }
+  .no-scroll::-webkit-scrollbar { display: none; }
+
+  /* Work surface under the prints: woven linen. */
+  .linen {
+    background-color: #dccdb3;
+    background-image:
+      radial-gradient(120% 90% at 30% 15%, rgb(255 250 238 / 0.55), transparent 60%),
+      repeating-linear-gradient(0deg, rgb(110 82 52 / 0.05) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgb(110 82 52 / 0.05) 0 1px, transparent 1px 3px);
+  }
+
+  .range { @apply h-8 w-full cursor-pointer appearance-none bg-transparent; touch-action: pan-y; }
+  .range::-webkit-slider-runnable-track {
+    height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--color-sand) 0 var(--a), var(--color-bark) var(--a) var(--b), var(--color-sand) var(--b) 100%);
+  }
+  .range::-moz-range-track {
+    height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--color-sand) 0 var(--a), var(--color-bark) var(--a) var(--b), var(--color-sand) var(--b) 100%);
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none; width: 22px; height: 22px; margin-top: -9.5px; border-radius: 50%;
+    background: var(--color-leaf); border: 1.5px solid var(--color-bark); box-shadow: 0 1px 3px rgb(62 42 24 / 0.3);
+  }
+  .range::-moz-range-thumb {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--color-leaf); border: 1.5px solid var(--color-bark); box-shadow: 0 1px 3px rgb(62 42 24 / 0.3);
+  }
+
+  /* Tooltips for icon buttons, only where there is a real pointer. */
+  @media (hover: hover) {
+    [data-tip] { position: relative; }
+    [data-tip]::after {
+      content: attr(data-tip); position: absolute; z-index: 50; top: calc(100% + 6px); left: 50%; translate: -50% 0;
+      width: max-content; max-width: 14rem; padding: 0.25rem 0.55rem; border-radius: 4px; pointer-events: none;
+      background: var(--color-ink); color: var(--color-leaf); font: 400 0.8125rem/1.35 var(--font-sans);
+      opacity: 0; transition: opacity 0.12s 0.35s;
+    }
+    [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; }
+    [data-tip-side="up"]::after { top: auto; bottom: calc(100% + 6px); }
+    [data-tip-side="left"]::after { top: 50%; left: auto; right: calc(100% + 8px); translate: 0 -50%; }
+    [data-tip-side="right"]::after { left: auto; right: 0; translate: 0 0; }
+  }
+
+  /* An instant print clearing from milky green to picture. */
+  .developing { background: #a9ab9c; animation: develop 3.2s cubic-bezier(0.3, 0.1, 0.3, 1) forwards; }
+  .waiting { background: linear-gradient(140deg, #bab9aa, #9c9d90); }
+  @keyframes develop {
+    0% { opacity: 1; }
+    25% { opacity: 0.9; background: #a3a08c; }
+    100% { opacity: 0; background: #c8b691; }
+  }
+  .toast { animation: toast 0.22s ease-out; }
+  @keyframes toast { from { opacity: 0; translate: 0 8px; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .developing { animation-duration: 0.01s; }
+  .toast { animation: none; }
+}

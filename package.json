@@ -1,0 +1,45 @@
+{
+  "name": "little-moments",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/abril-fatface": "^6.0.0",
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/caveat": "^6.0.1",
+    "@fontsource/homemade-apple": "^6.0.0",
+    "@fontsource/karla": "^6.0.0",
+    "@fontsource/la-belle-aurore": "^6.0.0",
+    "@fontsource/libre-caslon-display": "^6.0.0",
+    "@fontsource/libre-caslon-text": "^6.0.0",
+    "@fontsource/limelight": "^6.0.0",
+    "@fontsource/nothing-you-could-do": "^6.0.0",
+    "@fontsource/pacifico": "^6.0.1",
+    "@fontsource/permanent-marker": "^6.0.0",
+    "@fontsource/poppins": "^6.0.0",
+    "@fontsource/reenie-beanie": "^6.0.0",
+    "@fontsource/sacramento": "^6.0.0",
+    "@fontsource/shadows-into-light": "^6.0.0",
+    "@fontsource/shrikhand": "^6.0.0",
+    "@fontsource/special-elite": "^6.0.0",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  }
+}
