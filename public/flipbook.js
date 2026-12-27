@@ -16,47 +16,72 @@
 
   var STRIPS = 10;
 
-  // ---- the motion of one sheet, as angles in degrees ----
-  function smooth(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
-  /** At the binding: slow to leave the page. */
-  function rootAngle(t) { return -180 * smooth((t - 0.05) / 0.95); }
-  /** At the outer edge: led by the finger, so always ahead. */
-  function tipAngle(t) { return Math.max(-180, -180 * (1 - Math.pow(1 - t, 2.1))); }
-  function bendAngle(t) { return Math.min(0, (tipAngle(t) - rootAngle(t)) / (STRIPS - 1)); }
+  // ---- the motion of one sheet ----
+  // u is how far over the sheet is: 0 flat on the right, 0.5 upright, 1 flat on the left.
+  // The outer edge leads on the way up and trails on the way down, whichever way the page is going.
+  function half(u, f) { return u < 0.5 ? f(u) : 1 - f(1 - u); }
+  function tipAt(u) { return -180 * half(u, function (v) { return 0.5 - 0.5 * Math.pow(1 - 2 * v, 1.6); }); }
+  function rootAt(u) { return -180 * half(u, function (v) { return 0.5 * Math.pow(2 * v, 1.9); }); }
+  function stripAt(u, k) { return rootAt(u) + ((tipAt(u) - rootAt(u)) / (STRIPS - 1)) * k; }
+  /** Where the outer edge is, seen from above: 1 at the right, 0 at the binding, -1 at the left. */
+  function edgeAt(u, rigid) {
+    if (rigid) return Math.cos(Math.PI * u);
+    for (var k = 0, x = 0; k < STRIPS; k++) x += Math.cos((stripAt(u, k) * Math.PI) / 180) / STRIPS;
+    return x;
+  }
+  function over(x, rigid) {
+    for (var lo = 0, hi = 1, i = 0; i < 30; i++) { var m = (lo + hi) / 2; if (edgeAt(m, rigid) > x) lo = m; else hi = m; }
+    return lo;
+  }
+  /**
+   * The edge stays under the finger. With one page on screen the sheet is out of sight once it is past
+   * upright, so it lies down in the last stretch; going back, it is in view again almost at once.
+   */
+  function progress(t, single, rigid) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    if (!single) return over(1 - 2 * t, rigid);
+    var meet = 0.9, u = over(1 - 1.15 * Math.min(t, meet), rigid);
+    return t <= meet ? u : u + (1 - u) * Math.pow((t - meet) / (1 - meet), 1.3);
+  }
   function r(v) { return Math.round(v * 1000) / 1000; }
 
-  function frames(name, fn, steps) {
-    var out = "@keyframes " + name + "{";
-    for (var i = 0; i <= steps; i++) out += r((i / steps) * 100) + "%{" + fn(i / steps) + "}";
-    return out + "}";
+  var STOPS = [0, 0.004, 0.012, 0.025, 0.045, 0.07, 0.1, 0.14, 0.19, 0.25, 0.32, 0.39, 0.46, 0.54, 0.61, 0.68, 0.75, 0.81, 0.86, 0.9, 0.93, 0.955, 0.975, 0.988, 0.996, 1];
+  function frames(name, fn) {
+    return "@keyframes " + name + "{" + STOPS.map(function (t) { return r(t * 100) + "%{" + fn(t) + "}"; }).join("") + "}";
   }
   /** How dark a strip is at a given angle, for a lamp above and to the left. */
-  function frontShade(a) { return 0.62 * Math.pow(Math.sin((Math.min(90, -a) * Math.PI) / 180), 1.5); }
-  function backShade(a) { return -a < 90 ? 0.6 : 0.6 * Math.pow(Math.sin((-a * Math.PI) / 180), 1.2); }
+  function frontShade(a) { return 0.5 * Math.pow(Math.sin((Math.min(90, -a) * Math.PI) / 180), 1.6); }
+  function backShade(a) { return -a < 90 ? 0.42 : 0.42 * Math.pow(Math.sin((-a * Math.PI) / 180), 1.3); }
 
-  function css() {
-    var k, out = "";
-    out += frames("lb-root", function (t) { return "transform:translateZ(calc(var(--z0) + (var(--z1) - var(--z0)) * " + r(t) + ")) rotateY(" + r(rootAngle(t)) + "deg)"; }, 20);
-    out += frames("lb-bend", function (t) { return "transform:rotateY(" + r(bendAngle(t)) + "deg)"; }, 20);
-    out += frames("lb-door", function (t) { return "transform:translateZ(calc(var(--z0) + (var(--z1) - var(--z0)) * " + r(t) + ")) rotateY(" + r(-180 * smooth(t)) + "deg)"; }, 12);
-    out += frames("lb-doorf", function (t) { return "opacity:" + r(frontShade(-180 * smooth(t)) * 0.8); }, 12);
-    out += frames("lb-doorb", function (t) { return "opacity:" + r(backShade(-180 * smooth(t)) * 0.8); }, 12);
+  function motion(scope, single) {
+    var id = single ? "lb1" : "lb2", out = "", k;
+    var sheet = function (t) { return progress(t, single, false); }, door = function (t) { return -180 * progress(t, single, true); };
+    var place = function (t, angle) { return "transform:translateZ(calc(var(--z0) + (var(--z1) - var(--z0)) * " + r(t) + ")) rotateY(" + r(angle) + "deg)"; };
+    var use = function (selector, name, fn) { out += frames(id + name, fn) + scope + " " + selector + "{animation-name:" + id + name + "}"; };
+    use(".lb-m", "root", function (t) { return place(t, rootAt(sheet(t))); });
+    use(".lb-s .lb-s", "bend", function (t) { return "transform:rotateY(" + r((tipAt(sheet(t)) - rootAt(sheet(t))) / (STRIPS - 1)) + "deg)"; });
+    use(".lb-m.lb-hard", "door", function (t) { return place(t, door(t)); });
+    use(".lb-hard>.lb-f::after", "doorf", function (t) { return "opacity:" + r(frontShade(door(t)) * 0.9); });
+    use(".lb-hard>.lb-v::after", "doorb", function (t) { return "opacity:" + r(backShade(door(t)) * 0.9); });
+    use(".lb-cast", "cast", function (t) { return "opacity:" + r(Math.pow(Math.max(0, Math.cos((Math.PI / 2) * Math.min(1, t))), 0.8)); });
     for (k = 0; k < STRIPS; k++) {
-      (function (k) {
-        // Shade is worked out at both edges of the strip and blended across it, so the bend looks continuous.
-        var edge = function (t, by) { return rootAngle(t) + bendAngle(t) * Math.max(0, Math.min(STRIPS - 1, k + by)); };
-        [["fl", frontShade, -0.5, "f::after"], ["fr", frontShade, 0.5, "f::before"], ["bl", backShade, 0.5, "v::after"], ["br", backShade, -0.5, "v::before"]].forEach(function (x) {
-          out += frames("lb-" + x[0] + k, function (t) { return "opacity:" + r(x[1](edge(t, x[2]))); }, 16);
-          out += ".lb-s" + k + ">.lb-" + x[3] + "{animation-name:lb-" + x[0] + k + "}";
-        });
-      })(k);
+      // Shade is worked out at both edges of the strip and blended across it, so the bend looks continuous.
+      [["f::after", frontShade, -0.5], ["f::before", frontShade, 0.5], ["v::after", backShade, 0.5], ["v::before", backShade, -0.5]].forEach(function (x, j) {
+        var at = Math.max(0, Math.min(STRIPS - 1, k + x[2]));
+        use(".lb-s" + k + ">.lb-" + x[0], "s" + k + j, function (t) { return "opacity:" + r(x[1](stripAt(sheet(t), at))); });
+      });
     }
-    return RULES + out;
+    return out;
   }
+  function css() { return RULES + motion(".lb-one", true) + motion(".lb-two", false); }
 
   // Fine wood grain, drawn by the browser from noise.
   var WOOD = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0025 .09' numOctaves='4' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.42 0 0 0 .1 .27 0 0 0 .05 .18 0 0 0 .02 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='1200' height='800' filter='url(%23w)'/%3E%3C/svg%3E\")";
   var CLOTH = "repeating-linear-gradient(0deg,rgba(255,255,255,.055) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 1px,transparent 1px 3px)";
+
+  /** Two of these, one from each side, add up to a flat tone when they are equally strong. */
+  function ramp(deg) { return "linear-gradient(" + deg + "deg,rgba(24,13,4,0),rgba(24,13,4,.31) 25%,rgba(24,13,4,.57) 50%,rgba(24,13,4,.79) 75%,#180d04)"; }
 
   var RULES =
     ".lb{position:relative;width:100%;height:100%;container-type:size;overflow:hidden;background:#4a3020 " + WOOD + " 50% 50%/1200px 800px;color:#fff6e6;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}" +
@@ -83,13 +108,14 @@
     // strips: each hangs from the one before it
     ".lb-s{position:absolute;top:0;left:0;width:var(--sw);height:100%;transform-origin:0 50%}" +
     ".lb-s .lb-s{left:100%}" +
-    ".lb-s>.lb-f,.lb-s>.lb-v{right:-.8px;left:-.8px;background-size:var(--w) var(--h)}" +
+    // A hair under full opacity makes each strip and its shade one surface. Otherwise Safari's engine shades the overlaps twice.
+    ".lb-s>.lb-f,.lb-s>.lb-v{opacity:.998;right:-.8px;left:-.8px;background-size:var(--w) var(--h)}" +
     ".lb-s>.lb-f{background-position:calc(.8px - var(--k)*var(--sw)) 0}" +
     ".lb-s>.lb-v{background-position:calc((var(--k) - " + (STRIPS - 1) + ")*var(--sw) + .8px) 0}" +
     ".lb-s>.lb-v.lb-plain{background-image:linear-gradient(90deg,#efe5d2,#f5eee0);background-size:auto}" +
     // blended shade, darker at one edge or the other
-    ".lb-s>.lb-f::before,.lb-s>.lb-v::before{content:'';position:absolute;inset:0;opacity:0;background:linear-gradient(90deg,rgba(24,13,4,0),#180d04)}" +
-    ".lb-s>.lb-f::after,.lb-s>.lb-v::after{background:linear-gradient(270deg,rgba(24,13,4,0),#180d04)}" +
+    ".lb-s>.lb-f::before,.lb-s>.lb-v::before{content:'';position:absolute;inset:0;opacity:0;background:" + ramp(90) + "}" +
+    ".lb-s>.lb-f::after,.lb-s>.lb-v::after{background:" + ramp(270) + "}" +
     // the dip into the binding
     ".lb-s0>.lb-f{box-shadow:inset calc(var(--sw)*.8) 0 calc(var(--sw)*.52) calc(var(--sw)*-.42) rgba(24,12,4,.62)}.lb-s0>.lb-v{box-shadow:inset calc(var(--sw)*-.8) 0 calc(var(--sw)*.52) calc(var(--sw)*-.42) rgba(24,12,4,.62)}" +
     ".lb-flat::before{content:'';position:absolute;inset:0}" +
@@ -97,7 +123,7 @@
     ".lb-rest.lb-over{transform:rotateY(180deg) translateZ(.15px)}.lb-rest.lb-over::before{transform:scaleX(-1)}" +
     ".lb-flat{position:absolute;inset:0;background-color:#f3ebdb;background-size:100% 100%;transform:translateZ(var(--z0,0px))}" +
     ".lb-flat::before{background:linear-gradient(90deg,rgba(24,12,4,.6),rgba(24,12,4,.28) 4%,rgba(24,12,4,.05) 8%,transparent 10%)}" +
-    ".lb-cast{position:absolute;inset:0;transform:translateZ(calc(var(--z0,0px) + .3px));opacity:0;background:linear-gradient(90deg,rgba(16,8,2,.78),rgba(16,8,2,.4) 55%,rgba(16,8,2,.22))}" +
+    ".lb-cast{position:absolute;inset:0;transform:translateZ(calc(var(--z0,0px) + .3px));opacity:0;background:linear-gradient(90deg,rgba(16,8,2,.62),rgba(16,8,2,.3) 45%,rgba(16,8,2,.1))}" +
     // hard covers
     ".lb-hard{inset:-7px -8px -7px 0;transform-origin:0 50%}" +
     ".lb-hard>.lb-f,.lb-hard>.lb-v{background-color:var(--board);border-radius:2px 7px 7px 2px}" +
@@ -113,17 +139,19 @@
     ".lb-hard.lb-end>.lb-v{background-size:100% 100%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 3px -3px 5px rgba(0,0,0,.28)}" +
     // ---- motion ----
     ".lb-m,.lb-s,.lb-rest,.lb-f::after,.lb-v::after,.lb-s>.lb-f::before,.lb-s>.lb-v::before,.lb-cast,.lb-leaf,.lb-edge,.lb-foot,.lb-slide,.lb-hint{animation-duration:1s;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:--lb;animation-range:var(--a) var(--b)}" +
-    ".lb-m{transform-origin:0 50%;animation-name:lb-root}.lb-s .lb-s{animation-name:lb-bend}.lb-m.lb-hard{animation-name:lb-door}" +
-    ".lb-hard>.lb-f::after{animation-name:lb-doorf;border-radius:inherit}.lb-hard>.lb-v::after{animation-name:lb-doorb;border-radius:inherit}" +
-    ".lb-rest{animation-name:lb-rest}@keyframes lb-rest{0%{visibility:visible}.5%{visibility:hidden}100%{visibility:hidden}}.lb-rest.lb-over{animation-name:lb-landed}@keyframes lb-landed{0%{visibility:hidden}99.5%{visibility:hidden}100%{visibility:visible}}" +
-    ".lb-cast{animation-name:lb-cast;animation-range:var(--ca) var(--a)}@keyframes lb-cast{0%{opacity:1}100%{opacity:0}}" +
+    ".lb-m{transform-origin:0 50%}" +
+    ".lb-hard>.lb-f::after,.lb-hard>.lb-v::after{border-radius:inherit}" +
+    ".lb-rest{animation-name:lb-rest}@keyframes lb-rest{0%{opacity:1}.2%{opacity:0}100%{opacity:0}}.lb-rest.lb-over{animation-name:lb-landed}@keyframes lb-landed{0%{opacity:0}99.8%{opacity:0}100%{opacity:1}}" +
+    ".lb-cast{animation-range:var(--ca) var(--a)}" +
     ".lb-leaf{animation-name:lb-near;animation-range:var(--va) var(--vb)}@keyframes lb-near{0%{visibility:hidden}.5%{visibility:visible}99.5%{visibility:visible}100%{visibility:hidden}}" +
     ".lb-edge{animation-name:lb-thin;animation-range:0% 100%}@keyframes lb-thin{0%{transform:scaleX(1)}100%{transform:scaleX(0)}}" +
     ".lb-foot{animation-name:lb-thinner;animation-range:0% 100%}@keyframes lb-thinner{0%{transform:scaleY(1)}100%{transform:scaleY(0)}}" +
-    ".lb-far{display:none}" +
+    // Hidden, never display:none. Safari forgets the scroll-driven motion of a sheet that leaves the layout.
+    ".lb-far,.lb-far *{visibility:hidden!important}" +
     // ---- reading aids ----
     ".lb-bar{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:4px;pointer-events:none;font:400 15px/1.4 Georgia,'Times New Roman',serif;text-shadow:0 1px 3px rgba(0,0,0,.7)}" +
     ".lb-bar button{pointer-events:auto;width:48px;height:44px;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer;border-radius:8px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}.lb-bar button:disabled{opacity:.3}.lb-bar button:focus-visible{outline:2px solid #ffe2a8}" +
+    ".lb-grip{position:absolute;left:0;top:0;bottom:70px;width:26px;touch-action:none}" +
     ".lb-count{min-width:12em;text-align:center;font-variant-numeric:tabular-nums}" +
     ".lb-hint{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));margin:0;padding:0 20px;text-align:center;pointer-events:none;font:italic 400 18px/1.4 Georgia,'Times New Roman',serif;text-shadow:0 1px 3px rgba(0,0,0,.7);animation-name:lb-hint;animation-range:0% var(--first)}@keyframes lb-hint{0%{opacity:1}60%{opacity:0}100%{opacity:0;visibility:hidden}}" +
     ".lb-live .lb-hint{display:none}" +
@@ -214,6 +242,9 @@
     bar.className = "lb-bar";
     bar.innerHTML = '<button type="button" aria-label="Previous page">' + icon("M15 5l-7 7 7 7") + '</button><div class="lb-count" role="status"></div><button type="button" aria-label="Next page">' + icon("M9 5l7 7-7 7") + "</button>";
     root.appendChild(bar);
+    var grip = document.createElement("div");
+    grip.className = "lb-grip";
+    root.appendChild(grip);
     var prev = bar.children[0], count = bar.children[1], next = bar.children[2];
     var page = 0, moving = 0, frame = 0, dead = false, sized = false;
 
@@ -252,7 +283,8 @@
       prev.disabled = i <= 0;
       next.disabled = i >= max;
     }
-    function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    /** Stops just short of the end: some browsers won't rewind an animation that has finished. */
+    function clamp(v) { return v < 0 ? 0 : v > 0.9999 ? 0.9999 : v; }
     function request() { if (!frame) frame = requestAnimationFrame(paint); }
 
     /** A steady, unhurried turn. Snapping is paused so it doesn't fight the movement. */
@@ -276,15 +308,15 @@
     function down(e) {
       moving++;
       box.style.scrollSnapType = "";
-      if (e.pointerType !== "mouse" || e.button) return;
+      if (this !== grip && (e.pointerType !== "mouse" || e.button)) return;
       drag = { x: e.clientX, left: box.scrollLeft, last: e.clientX, v: 0, step: Math.round(at()) };
       dragged = 0;
-      box.setPointerCapture(e.pointerId);
+      this.setPointerCapture(e.pointerId);
       box.style.scrollSnapType = "none";
     }
     function move(e) {
       if (!drag) return;
-      var gain = two() ? wide() / (box.clientWidth * 0.62) : 1.25;
+      var gain = two() ? 1.6 : 1;
       drag.v = drag.v * 0.6 + (e.clientX - drag.last) * 0.4;
       drag.last = e.clientX;
       dragged = Math.max(dragged, Math.abs(e.clientX - drag.x));
@@ -313,11 +345,15 @@
     }
     var keys = options.keys === "focus" ? root : window;
     box.addEventListener("scroll", request, { passive: true });
-    box.addEventListener("pointerdown", down);
-    box.addEventListener("pointermove", move);
-    box.addEventListener("pointerup", up);
-    box.addEventListener("pointercancel", up);
-    box.addEventListener("click", click);
+    [box, grip].forEach(function (el) {
+      el.addEventListener("pointerdown", down);
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+      el.addEventListener("click", click);
+    });
+    grip.addEventListener("touchstart", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    grip.addEventListener("touchend", function () { if (dragged < 5) turn(-1); });
     box.addEventListener("dragstart", function (e) { e.preventDefault(); });
     keys.addEventListener("keydown", key);
     prev.addEventListener("click", function () { turn(-1); });
